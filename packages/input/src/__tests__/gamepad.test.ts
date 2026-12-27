@@ -109,6 +109,46 @@ describe('GamepadInput', () => {
     expect(gp.isReleased(GamepadButton.A)).toBe(false)
   })
 
+  it('releases only missing controls when a smaller pad takes the same slot between polls', () => {
+    const pad = makePad({ axes: [0, 0, 1, 0] })
+    pad.buttons[GamepadButton.A].pressed = true
+    pad.buttons[GamepadButton.Start].pressed = true
+    pad.buttons[GamepadButton.RT] = { pressed: true, value: 0.75 }
+    mockPads[0] = pad
+    mockPads[1] = makePad({ axes: [0, 0, -1, 0] })
+    gp.flush()
+    const missing = [GamepadButton.Start, GamepadButton.RT, 'gamepad:RX+']
+    for (const code of missing) expect(gp.isDown(code)).toBe(true)
+    expect(gp.getTrigger('right')).toBe(0.75)
+    expect(gp.getStick('right', 'x')).toBe(1)
+
+    mockPads[0] = makePad({
+      buttons: [
+        { pressed: true, value: 1 },
+        { pressed: true, value: 1 },
+      ],
+      axes: [0, 0],
+    })
+    gp.flush()
+    expect(gp.isConnected()).toBe(true)
+    expect(gp.getTrigger('right')).toBe(0)
+    expect(gp.getStick('right', 'x')).toBe(0)
+    for (const code of missing) {
+      expect(gp.isDown(code)).toBe(false)
+      expect(gp.isReleased(code)).toBe(true)
+    }
+    expect(gp.isDown(GamepadButton.A)).toBe(true)
+    expect(gp.isPressed(GamepadButton.A)).toBe(false)
+    expect(gp.isReleased(GamepadButton.A)).toBe(false)
+    expect(gp.isPressed(GamepadButton.B)).toBe(true)
+    expect(gp.getStick('right', 'x', 1)).toBe(-1)
+    expect(gp.isDown('gamepad:RX-', 1)).toBe(true)
+    expect(gp.isPressed('gamepad:RX-', 1)).toBe(false)
+
+    gp.flush()
+    for (const code of missing) expect(gp.isReleased(code)).toBe(false)
+  })
+
   it('does not keep release edges alive while polling sleeps after the last pad disconnects', () => {
     mockPads[0] = makePad()
     mockPads[0]!.buttons[GamepadButton.A].pressed = true
