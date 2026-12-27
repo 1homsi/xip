@@ -196,8 +196,9 @@ export class GamepadInput {
       }
       state.connected = true
       any = true
-      for (let b = 0; b < gp.buttons.length && b < 17; b++) {
-        const pressed = gp.buttons[b].pressed
+      // A smaller pad can take this slot between polls. Treat missing controls as neutral.
+      for (let b = 0; b < BUTTON_CODES.length; b++) {
+        const pressed = gp.buttons[b]?.pressed ?? false
         if (pressed && !state.held.has(b)) state.justPressed.add(b)
         else if (!pressed && state.held.has(b)) state.justReleased.add(b)
         if (pressed) state.held.add(b)
@@ -205,8 +206,8 @@ export class GamepadInput {
       }
       // Normalise sticks: browsers may report slightly off-zero at rest.
       const dz = this.deadZone
-      for (let a = 0; a < 4 && a < gp.axes.length; a++) {
-        const raw = gp.axes[a]
+      for (let a = 0; a < state.axes.length; a++) {
+        const raw = gp.axes[a] ?? 0
         state.axes[a] = Math.abs(raw) < dz ? 0 : raw
       }
       // Directional stick codes get button-style edges: synthetic indices
@@ -222,8 +223,8 @@ export class GamepadInput {
         if (active) state.held.add(id)
         else state.held.delete(id)
       }
-      if (gp.buttons.length > 6) state.triggers[0] = gp.buttons[6].value
-      if (gp.buttons.length > 7) state.triggers[1] = gp.buttons[7].value
+      state.triggers[0] = gp.buttons[6]?.value ?? 0
+      state.triggers[1] = gp.buttons[7]?.value ?? 0
     }
     // Every pad is gone and its state cleared: sleep until the next gamepadconnected.
     if (!any) this.active = false
